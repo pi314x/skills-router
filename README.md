@@ -28,6 +28,53 @@ It **composes with** your existing MCP servers, it does not wrap them. Three too
 That split is the whole design — **progressive disclosure**. Only the index sits in
 context; a body is fetched when it is wanted. Adding a skill costs a line, not a page.
 
+## Token savings
+
+Without a router, every skill's procedure would sit in the prompt all the time. With it, the model sees an index and fetches the one body it needs. The numbers below are measured, not derived from a formula: [`bench/token_report.py`](bench/token_report.py) builds what a model would be sent from the real catalog and the real routing code, and counts it.
+
+<!-- token-report:start -->
+Measured on the shipped catalog: **6 skills** (12,782 characters of procedures). Tokens a model is sent for skills, per request.
+
+| Model | Counted as | All skills inline | Index flow, nothing picked yet | Index flow, after one skill (mean) | Saved | Saved % |
+|---|---|---:|---:|---:|---:|---:|
+| Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 | estimate: o200k_base x 1.2 | 3,707 | 1,014 | 1,632 | 2,075 | 56.0% |
+| GPT-6 Astra, Sol, Terra, Luna | o200k_base (assumed for GPT-6) | 3,089 | 870 | 1,385 | 1,704 | 55.2% |
+| GPT-5.5 | o200k_base | 3,089 | 870 | 1,385 | 1,704 | 55.2% |
+
+**Pre-filter flow** (`route_skill` shortlists, then one `get_skill`; median over the tasks it served):
+
+| Model | Counted as | All skills inline | Pre-filter flow, after one skill (median) | Saved | Saved % |
+|---|---|---:|---:|---:|---:|
+| Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 | estimate: o200k_base x 1.2 | 3,707 | 1,244 | 2,462 | 66.4% |
+| GPT-6 Astra, Sol, Terra, Luna | o200k_base (assumed for GPT-6) | 3,089 | 1,054 | 2,035 | 65.9% |
+| GPT-5.5 | o200k_base | 3,089 | 1,054 | 2,035 | 65.9% |
+
+`route_skill` returned the needed skill first for **12 of 12** tasks and within its top 3 for **12 of 12**; for the 2 tasks no skill fits it returned nothing for **0 of 2**.
+
+Not served:
+
+- "What is the weather in Paris tomorrow?": needed nothing; returned hunt-targets
+- "Explain how the Python garbage collector works": needed nothing; returned hunt-targets
+
+**Each skill added to the catalog** adds about 515 tokens to the all-inline prompt and about 79 to the index (means over these skills, o200k_base), so the saving grows with the catalog.
+
+Claude rows use a factor of 1.2 on the o200k_base count; see `bench/token_report.py`.
+<!-- token-report:end -->
+
+How to read this:
+
+- **A small catalog.** The six shipped skills are the example crypto detection toolkit. The saving is modest at six and grows with every skill added, because a skill adds its whole body to the all-inline prompt but only one line to the index (the per-skill figures above).
+- **A saving only counts if the right skill is reachable.** Each of the [tasks](bench/tasks.json) names the skill it needs and is phrased in plain words, not copied from the descriptions. For a task no skill fits, `route_skill` should return nothing, and the "Not served" list shows where it did not. One word that appears in a single skill is enough to clear the floor: with a handful of skills, such a word scores high, so a stray "tomorrow" (in a keyword list) or "work" (in a description) matched `hunt-targets`. The phrasing the tests use ("Explain the python garbage collector") does return nothing.
+- **Tokens, not dollars.** Cached prompt content is cheaper to resend, so with prompt caching the bill shrinks by less than the token count, while the context window still benefits. Hosts that already load skills on demand capture this saving themselves.
+- **How the counts are made.** OpenAI counts use `o200k_base`, which is exact for that encoding; whether the GPT-6 family uses it is not confirmed, so those rows say "assumed". Claude counts are an **estimate** (`o200k_base` × 1.2, because OpenAI tokenizers undercount Claude by roughly 15–20%), since exact Claude counts need Anthropic's `count_tokens` endpoint and an API key; the percentage does not depend on the factor. OpenAI model names come from third-party listings checked on 2026-11-24 and may change. Tool results are counted as pretty-printed JSON. The server module needs the MCP SDK 2.x to import, so the three tool definitions are read from the source of `skill_server.py` and shaped like the Python SDK's schemas, which makes them close, not byte-exact.
+
+Reproduce, or refresh the tables:
+
+```bash
+pip install tiktoken                    # once; not part of requirements-server.txt
+python bench/token_report.py --write    # re-measure and rewrite the tables above
+```
+
 ## Quick start
 
 ```bash

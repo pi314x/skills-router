@@ -1,0 +1,19 @@
+{
+  "note": "Each task is phrased the way a person or a model would ask for it, not copied from skill descriptions: the router is lexical, so borrowed wording would flatter it. `expect` is the skill that should be reached; null means no skill fits and route_skill should return nothing.",
+  "tasks": [
+    { "task": "The radar just flagged a coin with a high score. Is it real or noise?", "expect": "triage-alert" },
+    { "task": "Is this alert a false alarm?", "expect": "triage-alert" },
+    { "task": "Which small coins are most likely to be pumped tomorrow?", "expect": "hunt-targets" },
+    { "task": "Refresh the watchlist for the radar", "expect": "hunt-targets" },
+    { "task": "That pump already happened. Did our detector warn us in time?", "expect": "pump-postmortem" },
+    { "task": "How early did we see the pump, and what did we miss?", "expect": "pump-postmortem" },
+    { "task": "Someone wants to buy based on this signal. Can we actually trade it?", "expect": "check-tradeability" },
+    { "task": "How big a paper position should I take on this signal?", "expect": "check-tradeability" },
+    { "task": "Is this Telegram message coordinating a pump?", "expect": "triage-telegram" },
+    { "task": "Pull the coin and the exchange out of this chat message", "expect": "triage-telegram" },
+    { "task": "Should we retrain the detector's ranking?", "expect": "tune-detector" },
+    { "task": "What do the model weights say drives a real pump?", "expect": "tune-detector" },
+    { "task": "What is the weather in Paris tomorrow?", "expect": null },
+    { "task": "Explain how the Python garbage collector works", "expect": null }
+  ]
+}
