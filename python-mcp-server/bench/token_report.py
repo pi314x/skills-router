@@ -12,8 +12,9 @@ A saving only counts if the right skill is reachable, so every task names the sk
 says how often `route_skill` returned it.
 
     pip install tiktoken                       # once; not part of requirements-server.txt
+    cd python-mcp-server
     python bench/token_report.py               # print the tables
-    python bench/token_report.py --write       # also refresh the block between the markers in README.md
+    python bench/token_report.py --write       # also refresh the block between the markers in the root README.md
 
 Counting: OpenAI rows are exact for the o200k_base encoding (GPT-4o, GPT-4.1, GPT-5 families). Whether the
 GPT-6 family uses it is not confirmed, so those rows say "assumed". Claude rows are an ESTIMATE: an OpenAI
@@ -37,6 +38,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPO = ROOT.parent                       # the README with the token-report markers lives here
 sys.path.insert(0, str(ROOT))
 
 import skills as sk  # noqa: E402  (needs ROOT on the path)
@@ -217,7 +219,7 @@ def main() -> int:
     print(block)
 
     if args.write:
-        readme = ROOT / "README.md"
+        readme = REPO / "README.md"
         text = readme.read_text(encoding="utf-8")
         pattern = re.compile(r"(<!-- token-report:start -->).*?(<!-- token-report:end -->)", re.S)
         if not pattern.search(text):

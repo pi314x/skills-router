@@ -6,7 +6,9 @@
 #   docker compose --profile java up -d --build
 services:
   skill-router:
-    build: .
+    build:
+      context: .
+      dockerfile: python-mcp-server/Dockerfile
     image: skill-router:1.0.0
     container_name: skill-router
     restart: unless-stopped

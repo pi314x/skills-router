@@ -1,5 +1,7 @@
 # skill-router — the server is three tools over a directory of Markdown, so the image
 # is small on purpose: the MCP SDK, uvicorn, and the two provider SDKs for llm_router.
+# Build from the repo root so the shared skills/ is in the context:
+#   docker build -f python-mcp-server/Dockerfile -t skill-router .
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -8,10 +10,10 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-COPY requirements-server.txt .
+COPY python-mcp-server/requirements-server.txt .
 RUN pip install --no-cache-dir -r requirements-server.txt
 
-COPY skill_server.py skills.py llm_router.py ./
+COPY python-mcp-server/skill_server.py python-mcp-server/skills.py python-mcp-server/llm_router.py ./
 # The example catalog. Mount your own over /skills rather than rebuilding — editing a
 # skill should not need a docker build.
 COPY skills/ /skills/

@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 /**
  * skill-router — an MCP server that serves <em>skills</em>, not domain tools.
  *
- * <p>The same three tools as the Python server ({@code ../skill_server.py}), reading
+ * <p>The same three tools as the Python server ({@code ../python-mcp-server/skill_server.py}), reading
  * the same {@code skills/*.md} catalog, so a task routes to the same skill on either.
  * This build exists so the server can run as an ordinary Spring Boot app — Run As
  * &gt; Spring Boot App in Eclipse, a breakpoint in {@code SkillRouter.score} — with no

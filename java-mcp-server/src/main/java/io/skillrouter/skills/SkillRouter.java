@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
  * procedure to a question about the weather, and a procedure reads like authority.
  * </ul>
  *
- * <p>Kept behaviourally identical to {@code ../skills.py} so both servers route the
+ * <p>Kept behaviourally identical to {@code ../python-mcp-server/skills.py} so both servers route the
  * same way; {@code SkillRouterTest} pins the same six acceptance cases.
  */
 @Component

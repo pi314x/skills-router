@@ -1,27 +1,32 @@
 # Running the server
 
-Two implementations of the same three tools, over the same `skills/*.md`:
+Three implementations of the same three tools, over the same `skills/*.md`:
 
-| | **Python** `skill_server.py` | **Java** `java-mcp-server/` |
-|---|---|---|
-| SDK | MCP Python SDK **2.x** | MCP Java SDK 2.0 via Spring AI 2.0 |
-| Transports | Streamable HTTP, legacy SSE, stdio | Streamable HTTP |
-| Default port | 8001 | 8002 |
-| Run it | `python skill_server.py` | Eclipse → Run As, or `mvn spring-boot:run` |
+| | **Python** `python-mcp-server/` | **TypeScript** `ts-mcp-server/` | **Java** `java-mcp-server/` |
+|---|---|---|---|
+| SDK | MCP Python SDK **2.x** | MCP TypeScript SDK 1.x | MCP Java SDK 2.0 via Spring AI 2.0 |
+| Transports | Streamable HTTP, legacy SSE, stdio | Streamable HTTP (stateless), stdio | Streamable HTTP |
+| Default port | 8001 | 8001 | 8002 |
+| Run it | `python skill_server.py` | `npm run serve` | Eclipse → Run As, or `mvn spring-boot:run` |
 
-Both declare tool annotations and structured output, and both route a task to the same
-skill (the six acceptance cases are pinned in both suites). Java details, including
-Eclipse import: [../java-mcp-server/README.md](../java-mcp-server/README.md).
+All three declare tool annotations, and all route a task to the same skill (the six
+acceptance cases are pinned in every suite). The sections below describe the Python
+server; the TypeScript one takes the same environment variables. Details:
+[../ts-mcp-server/README.md](../ts-mcp-server/README.md) and
+[../java-mcp-server/README.md](../java-mcp-server/README.md) (including Eclipse import).
 
 > Needs MCP Python SDK **2.x** — `pip install "mcp<2"` will not run this, because 2.x
 > renamed `FastMCP` to `MCPServer` and moved the client entry points.
-> `requirements-server.txt` pins it.
+> `python-mcp-server/requirements-server.txt` pins it.
 
 ---
 
 ## 1. Install and run
 
+Run these from `python-mcp-server/`:
+
 ```bash
+cd python-mcp-server
 pip install -r requirements-server.txt
 python skill_server.py                      # http://127.0.0.1:8001/mcp
 ```
@@ -130,7 +135,7 @@ mounted rather than baked in, so editing a skill and restarting needs no rebuild
 The port is published to `127.0.0.1` on purpose. Change that only behind the proxy and
 auth above.
 
-For systemd, `deploy/skill-router.service` has a hardened unit (`ProtectSystem=strict`,
+For systemd, `python-mcp-server/deploy/skill-router.service` has a hardened unit (`ProtectSystem=strict`,
 empty `ReadWritePaths=`, `SystemCallFilter=@system-service`) — it enforces at the
 kernel what the tool annotations only claim: this process reads and never writes.
 Secrets go in the `EnvironmentFile`, never the unit, which is world-readable.
@@ -161,7 +166,7 @@ absolute paths:
   "mcpServers": {
     "skills": {
       "command": "/opt/skill-router/.venv/bin/python",
-      "args": ["/opt/skill-router/skill_server.py", "--transport", "stdio"],
+      "args": ["/opt/skill-router/python-mcp-server/skill_server.py", "--transport", "stdio"],
       "env": { "PYTHONUNBUFFERED": "1", "SKILLS_DIR": "/opt/skill-router/skills" }
     }
   }

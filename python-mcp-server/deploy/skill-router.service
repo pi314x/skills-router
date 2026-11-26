@@ -1,5 +1,5 @@
 # systemd unit for the MCP server.  Install with:
-#   sudo cp deploy/skill-router.service /etc/systemd/system/
+#   sudo cp python-mcp-server/deploy/skill-router.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now skill-router
 #
 # Edit User/WorkingDirectory/ExecStart to match your checkout.  Secrets go in
@@ -16,7 +16,7 @@ Wants=network-online.target
 Type=simple
 User=skillrouter
 Group=skillrouter
-WorkingDirectory=/opt/skill-router
+WorkingDirectory=/opt/skill-router/python-mcp-server
 EnvironmentFile=-/etc/skill-router.env
 ExecStart=/opt/skill-router/.venv/bin/python skill_server.py \
     --host 127.0.0.1 --port 8001 --transport streamable-http

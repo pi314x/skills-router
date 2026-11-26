@@ -13,7 +13,7 @@ import pytest
 import skills as sk
 
 ROOT = Path(__file__).parent.parent
-SKILLS_DIR = ROOT / "skills"
+SKILLS_DIR = ROOT.parent / "skills"
 SERVER = ROOT / "skill_server.py"
 
 

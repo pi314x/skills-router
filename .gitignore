@@ -6,6 +6,10 @@ venv/
 .pytest_cache/
 .DS_Store
 
+# TypeScript build output
+ts-mcp-server/node_modules/
+ts-mcp-server/dist/
+
 # Java build output / Eclipse metadata
 java-mcp-server/target/
 java-mcp-server/.classpath

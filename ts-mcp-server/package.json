@@ -1,0 +1,32 @@
+{
+  "name": "skill-router",
+  "version": "1.0.0",
+  "description": "An MCP server that serves skills (procedures) rather than domain tools — TypeScript port.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "skills": "tsx src/cli.ts",
+    "serve": "tsx src/server.ts",
+    "check": "tsx src/server.ts --check",
+    "ask": "tsx src/llmRouter.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^18.0.10",
+    "openai": "^7.64.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.10",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.7"
+  }
+}

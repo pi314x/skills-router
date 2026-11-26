@@ -16,7 +16,7 @@ import io.skillrouter.SkillsProperties;
 /**
  * Offline tests for the skill catalog and its router — no Spring context, no network.
  *
- * <p>The six routing cases are acceptance criteria and mirror {@code ../tests/test_skills.py}
+ * <p>The six routing cases are acceptance criteria and mirror {@code ../python-mcp-server/tests/test_skills.py}
  * exactly: both implementations must route the same task to the same skill, or one of them
  * is quietly giving different advice. They are written against the example catalog that
  * ships here; swap in your own skills and these are the tests to rewrite first, because a

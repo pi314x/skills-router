@@ -4,16 +4,25 @@ Guidance for agents (and humans) working in this repo.
 
 ## What this is
 
-An MCP server (`skill_server.py`) that serves *procedures* (skills, as Markdown
-files under `skills/`) rather than tools. `skills.py` is the stdlib-only loader,
-validator and lexical router — no network, no MCP, no LLM provider. `llm_router.py`
-is the reference client: it drives the catalog from Claude, OpenAI, OpenRouter, or
-Gemini
-and is the only file here that spends money (gated behind `USE_AI=true`).
+An MCP server that serves *procedures* (skills, as Markdown files under the shared
+`skills/`) rather than tools, implemented three times:
+
+- `python-mcp-server/` — the reference implementation. `skill_server.py` is the MCP
+  server; `skills.py` is the stdlib-only loader, validator and lexical router — no
+  network, no MCP, no LLM provider; `llm_router.py` is the reference client that
+  drives the catalog from Claude, OpenAI, OpenRouter, or Gemini and is the only file
+  here that spends money (gated behind `USE_AI=true`).
+- `ts-mcp-server/` — the TypeScript port (server, router, CLI, LLM client).
+- `java-mcp-server/` — the Spring Boot port.
+
+All three read the same `skills/*.md` and must route the same tasks identically, so a
+change to routing behavior belongs in all three. The Python and TypeScript commands
+below run from their own directory, not the repo root.
 
 ## Setup
 
 ```bash
+cd python-mcp-server
 pip install -r requirements-server.txt   # server + llm_router.py deps
 pip install pytest
 ```
@@ -21,8 +30,17 @@ pip install pytest
 ## Tests
 
 ```bash
-python3 -m pytest tests/ -q
+cd python-mcp-server && python3 -m pytest tests/ -q
+cd ts-mcp-server && npm test
 ```
+
+`examples/skills/` is a second catalog with its own routing tests
+(`tests/test_examples.py`, `test/examples.test.ts`). Keep it separate from `skills/`:
+never add a README or other non-skill `*.md` inside either directory, because the loader
+parses every `*.md` there and raises on one without frontmatter.
+
+On Windows, set `PYTHONUTF8=1` for the Python suite: `tests/test_skills.py` reads
+`skill_server.py` with the default encoding, which is cp1252 there.
 
 All tests are offline — no network, no real API keys, no LLM calls. Tests for
 `llm_router.py`'s provider wiring (`tests/test_llm_router.py`) fake the

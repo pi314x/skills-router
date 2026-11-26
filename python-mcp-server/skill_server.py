@@ -58,8 +58,7 @@ import skills as skills_mod
 
 SERVER_VERSION = "1.0.0"
 
-ROOT = Path(__file__).parent
-SKILLS_DIR = Path(os.getenv("SKILLS_DIR", str(ROOT / "skills")))
+SKILLS_DIR = Path(os.getenv("SKILLS_DIR", str(skills_mod.SKILLS_DIR)))
 
 MCP_HOST = os.getenv("MCP_HOST", "127.0.0.1")
 MCP_PORT = int(os.getenv("MCP_PORT", os.getenv("PORT", "8001")))

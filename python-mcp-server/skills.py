@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-SKILLS_DIR = Path(__file__).parent / "skills"
+SKILLS_DIR = Path(__file__).parent.parent / "skills"   # shared with the Java and TypeScript builds
 
 # Frontmatter keys that are comma-separated lists rather than scalars.
 _LIST_KEYS = ("keywords", "tools")

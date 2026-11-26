@@ -30,7 +30,7 @@ context; a body is fetched when it is wanted. Adding a skill costs a line, not a
 
 ## Token savings
 
-Without a router, every skill's procedure would sit in the prompt all the time. With it, the model sees an index and fetches the one body it needs. The numbers below are measured, not derived from a formula: [`bench/token_report.py`](bench/token_report.py) builds what a model would be sent from the real catalog and the real routing code, and counts it.
+Without a router, every skill's procedure would sit in the prompt all the time. With it, the model sees an index and fetches the one body it needs. The numbers below are measured, not derived from a formula: [`python-mcp-server/bench/token_report.py`](python-mcp-server/bench/token_report.py) builds what a model would be sent from the real catalog and the real routing code, and counts it.
 
 <!-- token-report:start -->
 Measured on the shipped catalog: **6 skills** (12,782 characters of procedures). Tokens a model is sent for skills, per request.
@@ -58,7 +58,7 @@ Not served:
 
 **Each skill added to the catalog** adds about 515 tokens to the all-inline prompt and about 79 to the index (means over these skills, o200k_base), so the saving grows with the catalog.
 
-Claude rows use a factor of 1.2 on the o200k_base count; see `bench/token_report.py`.
+Claude rows use a factor of 1.2 on the o200k_base count; see `python-mcp-server/bench/token_report.py`.
 <!-- token-report:end -->
 
 How to read this:
@@ -66,18 +66,26 @@ How to read this:
 - **A small catalog.** The six shipped skills are the example crypto detection toolkit. The saving is modest at six and grows with every skill added, because a skill adds its whole body to the all-inline prompt but only one line to the index (the per-skill figures above).
 - **A saving only counts if the right skill is reachable.** Each of the [tasks](bench/tasks.json) names the skill it needs and is phrased in plain words, not copied from the descriptions. For a task no skill fits, `route_skill` should return nothing, and the "Not served" list shows where it did not. One word that appears in a single skill is enough to clear the floor: with a handful of skills, such a word scores high, so a stray "tomorrow" (in a keyword list) or "work" (in a description) matched `hunt-targets`. The phrasing the tests use ("Explain the python garbage collector") does return nothing.
 - **Tokens, not dollars.** Cached prompt content is cheaper to resend, so with prompt caching the bill shrinks by less than the token count, while the context window still benefits. Hosts that already load skills on demand capture this saving themselves.
-- **How the counts are made.** OpenAI counts use `o200k_base`, which is exact for that encoding; whether the GPT-6 family uses it is not confirmed, so those rows say "assumed". Claude counts are an **estimate** (`o200k_base` × 1.2, because OpenAI tokenizers undercount Claude by roughly 15–20%), since exact Claude counts need Anthropic's `count_tokens` endpoint and an API key; the percentage does not depend on the factor. OpenAI model names come from third-party listings checked on 2026-11-24 and may change. Tool results are counted as pretty-printed JSON. The server module needs the MCP SDK 2.x to import, so the three tool definitions are read from the source of `skill_server.py` and shaped like the Python SDK's schemas, which makes them close, not byte-exact.
+- **How the counts are made.** OpenAI counts use `o200k_base`, which is exact for that encoding; whether the GPT-6 family uses it is not confirmed, so those rows say "assumed". Claude counts are an **estimate** (`o200k_base` × 1.2, because OpenAI tokenizers undercount Claude by roughly 15–20%), since exact Claude counts need Anthropic's `count_tokens` endpoint and an API key; the percentage does not depend on the factor. OpenAI model names come from third-party listings checked on 2026-11-24 and may change. Tool results are counted as pretty-printed JSON. The server module needs the MCP SDK 2.x to import, so the three tool definitions are read from the source of `python-mcp-server/skill_server.py` and shaped like the Python SDK's schemas, which makes them close, not byte-exact.
 
 Reproduce, or refresh the tables:
 
 ```bash
+cd python-mcp-server
 pip install tiktoken                    # once; not part of requirements-server.txt
 python bench/token_report.py --write    # re-measure and rewrite the tables above
 ```
 
 ## Quick start
 
+The server exists in three languages — [Python](python-mcp-server/), [TypeScript](ts-mcp-server/README.md)
+and [Java](java-mcp-server/README.md) — all reading the shared `skills/` directory at the repo
+root. Pick one; they serve the same three tools and route the same tasks identically.
+
+**Python** (MCP SDK 2.x):
+
 ```bash
+cd python-mcp-server
 pip install -r requirements-server.txt
 python skill_server.py --check          # validate the catalog, no listener — CI-safe
 python skill_server.py                  # http://127.0.0.1:8001/mcp
@@ -85,6 +93,18 @@ python skill_server.py                  # http://127.0.0.1:8001/mcp
 python skills.py --list                 # the index a model would see (offline, free)
 python skills.py --route "a coin alerted at 6.2 — real?"
 python skills.py --show triage-alert
+```
+
+**TypeScript** (Node 20+):
+
+```bash
+cd ts-mcp-server
+npm install
+npm run check                           # validate the catalog, no listener — CI-safe
+npm run serve                           # http://127.0.0.1:8001/mcp
+
+npm run skills -- --list
+npm run skills -- --route "a coin alerted at 6.2 — real?"
 ```
 
 Connect it to Claude Code alongside whatever else you use:
@@ -154,11 +174,14 @@ Four tiers, cheapest first. Move down only when the tier above stops working.
 
 ## Driving it from a model
 
-`llm_router.py` is the reference client and the proof the design is provider-neutral:
-MCP is the registry, and the only vendor-specific code is ~40 lines of schema
-translation. It connects to several servers and merges their catalogs.
+`python-mcp-server/llm_router.py` is the reference client and the proof the design is
+provider-neutral: MCP is the registry, and the only vendor-specific code is ~40 lines of
+schema translation. It connects to several servers and merges their catalogs. The
+TypeScript build has the same client as `ts-mcp-server/src/llmRouter.ts`
+(`npm run ask -- "…"`, same flags).
 
 ```bash
+cd python-mcp-server
 export USE_AI=true ANTHROPIC_API_KEY=...
 python llm_router.py "a coin just alerted at 6.2 — real or noise?"
 python llm_router.py --mcp-url http://127.0.0.1:8001/mcp \
@@ -224,20 +247,32 @@ two flags are rejected together.
 
 [`java-mcp-server/`](java-mcp-server/README.md) is the same server on Spring Boot 4.1
 + Spring AI 2.0 — **File → Import → Maven → Existing Maven Projects**, then Run As.
-It reads the same `skills/*.md`, and its `SkillRouter` is a port of `skills.py` pinned
+It reads the same `skills/*.md`, and its `SkillRouter` is a port of `python-mcp-server/skills.py` pinned
 to the same six acceptance cases: both implementations score an identical task
 identically.
+
+## TypeScript build
+
+[`ts-mcp-server/`](ts-mcp-server/README.md) is the same server on Node 20+ and the official
+MCP TypeScript SDK — the loader and router, the MCP server, the offline CLI, and the
+`llm_router` client, all ported. It reads the same `skills/*.md` and scores the same
+tasks identically (`cd ts-mcp-server && npm install && npm test`).
 
 ## What is in here
 
 | Path | Role |
 |---|---|
 | `skills/*.md` | The catalog. Data, not code |
-| `skills.py` | Loader, validator, index, lexical router. **Stdlib only** — no MCP, no provider, no network |
-| `skill_server.py` | The MCP server (Python SDK 2.x): 3 tools, `skill://` resources, a `use_skill` prompt |
-| `llm_router.py` | Reference client — Claude, OpenAI, OpenRouter or Gemini, three routing strategies, many servers |
+| `examples/skills/*.md` | Five domain-neutral example skills (GitHub, Postgres) — see [`examples/`](examples/README.md) |
+| `python-mcp-server/skills.py` | Loader, validator, index, lexical router. **Stdlib only** — no MCP, no provider, no network |
+| `python-mcp-server/skill_server.py` | The MCP server (Python SDK 2.x): 3 tools, `skill://` resources, a `use_skill` prompt |
+| `python-mcp-server/llm_router.py` | Reference client — Claude, OpenAI, OpenRouter or Gemini, three routing strategies, many servers |
+| `python-mcp-server/tests/` | Offline. The six routing cases in `test_skills.py` are acceptance criteria |
+| `python-mcp-server/bench/` | Token-savings measurement behind the tables above |
+| `python-mcp-server/{Dockerfile,deploy/}` | Image and hardened systemd unit for the Python server |
+| `ts-mcp-server/` | The same server, CLI and LLM client in TypeScript |
 | `java-mcp-server/` | The same server in Java/Spring Boot |
-| `tests/test_skills.py` | Offline. The six routing cases are acceptance criteria |
+| `docker-compose.yml` | Runs the Python server (and the Java one under `--profile java`) |
 | `docs/MCP_SERVER.md` | Transports, auth, TLS, Docker/systemd, per-client config |
 
 The shipped catalog is six skills for a [crypto pump-and-dump detection
@@ -245,6 +280,14 @@ toolkit](https://github.com/pi314x/pump-and-dump-toolkit) — real ones, kept as
 examples of what a good procedure looks like (each carries that project's own honest
 caveats rather than laundering its tools into confident advice). Point `SKILLS_DIR` at
 your own directory to serve a different catalog; nothing else changes.
+
+**Want skills that are not about crypto?** [`examples/`](examples/README.md) has five
+you can use directly or copy: `review-pull-request`, `triage-bug-report`,
+`investigate-ci-failure`, `release-notes` and `diagnose-slow-query`. They expect the
+official GitHub MCP server (and a read-only Postgres one for the last), and are served
+with `SKILLS_DIR=examples/skills`. They live apart from `skills/` on purpose: the crypto
+catalog's routing cases are acceptance tests, and a new skill in the same directory can
+steal one.
 
 ## What this does not fix
 

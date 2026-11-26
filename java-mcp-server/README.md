@@ -1,14 +1,14 @@
 # Java build (Spring Boot) — run it in Eclipse
 
-The same three tools as `../skill_server.py`, over the same `../skills/*.md`, as an
+The same three tools as `../python-mcp-server/skill_server.py`, over the same `../skills/*.md`, as an
 ordinary Spring Boot app: **Run As → Spring Boot App**, breakpoints in the routing
 code, no Python toolchain in the loop.
 
-`SkillRouter` is a port of `../skills.py`, and `SkillRouterTest` pins the same six
+`SkillRouter` is a port of `../python-mcp-server/skills.py`, and `SkillRouterTest` pins the same six
 routing acceptance cases — both implementations score an identical task identically.
 If they ever diverge, one of them is quietly giving different advice.
 
-| | Python (`../skill_server.py`) | Java (this module) |
+| | Python (`../python-mcp-server/skill_server.py`) | Java (this module) |
 |---|---|---|
 | SDK | MCP Python SDK 2.x | MCP Java SDK 2.0 via Spring AI 2.0 |
 | Transport | Streamable HTTP + legacy SSE + stdio | Streamable HTTP |
