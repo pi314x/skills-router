@@ -76,6 +76,15 @@ pip install tiktoken                    # once; not part of requirements-server.
 python bench/token_report.py --write    # re-measure and rewrite the tables above
 ```
 
+## Sharing the accounting (optional)
+
+Set `CTX_LEDGER_FILE=<path>` and the Python and TypeScript servers append one line per tool call to a [ctx-ledger](https://github.com/pi314x/ctx-ledger) file, so the saving can be summed with that of [mcp-gate](https://github.com/pi314x/mcp-gate) and the others:
+
+- `list_skills`: `sent` is the index; `baseline` is every procedure inline, the same baseline as the table above.
+- `route_skill` and `get_skill`: the size of the answer, each with a baseline of `0`. The fetched body is already inside the all-inline baseline and the shortlist is extra work in the flow, so both lower the saving instead of vanishing from it. A flow of `list_skills` and `get_skill` therefore nets out to the index flow of the table above, and one that also calls `route_skill` additionally pays for the shortlist.
+
+Lines hold counts and ids only (no task text, skill names or procedures), and a ledger that cannot be written never fails a call. Tokens use the same `heuristic-v1` estimate as lean-context; the Python and TypeScript counters are checked against each other by ctx-ledger's tests. It is off unless the file is set. The Java build does not write the ledger yet.
+
 ## Quick start
 
 The server exists in three languages — [Python](python-mcp-server/), [TypeScript](ts-mcp-server/README.md)

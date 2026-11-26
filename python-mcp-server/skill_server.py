@@ -55,6 +55,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import ToolAnnotations
 
 import skills as skills_mod
+from ledger import ledger_from_env
+from ledger_tokens import COUNTER, count_tokens
 
 SERVER_VERSION = "1.0.0"
 
@@ -119,41 +121,65 @@ mcp = MCPServer(
 # Read-only and local: these tools read a directory of Markdown and nothing else.
 _READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
+# Opt-in token accounting (CTX_LEDGER_FILE), one recorder per process.  list_skills replaces every procedure sitting in
+# the prompt, so it carries that baseline.  route_skill and get_skill are extra work inside the same flow (the fetched
+# body is already in the all-inline baseline), so they carry a baseline of 0: their tokens lower the saving instead of
+# vanishing from it.  The text counted is the JSON the TypeScript port sends, so both ports record the same sizes.
+_LEDGER = ledger_from_env("skills", COUNTER)
+
+
+def _record(kind: str, payload: Any, baseline: int, meta: dict[str, Any]) -> None:
+    if _LEDGER is None:
+        return
+    text = payload if isinstance(payload, str) else json.dumps(payload, indent=2, ensure_ascii=False)
+    _LEDGER.record(kind, count_tokens(text), baseline=baseline, meta=meta)
+
+
+def _all_inline() -> int:
+    return sum(count_tokens(s.render()) for s in SKILLS.values())
+
 
 @mcp.tool(annotations=_READ_ONLY)
 def list_skills() -> dict[str, Any]:
     """Index of available skills — name, one-line description, and the tools each procedure uses.  Cheap: the whole catalog without any procedure bodies.  Call get_skill(name) for the one you pick."""
     if not SKILLS:
-        return {"count": 0, "skills": [], "hint": f"no *.md found in {SKILLS_DIR}"}
-    return {
-        "count": len(SKILLS),
-        "skills": skills_mod.index(SKILLS),
-        "next": "call get_skill(name) to load the full procedure before acting",
-        "note": "the 'tools' each skill lists are served by your OTHER connected MCP servers, not this one",
-    }
+        result: dict[str, Any] = {"count": 0, "skills": [], "hint": f"no *.md found in {SKILLS_DIR}"}
+    else:
+        result = {
+            "count": len(SKILLS),
+            "skills": skills_mod.index(SKILLS),
+            "next": "call get_skill(name) to load the full procedure before acting",
+            "note": "the 'tools' each skill lists are served by your OTHER connected MCP servers, not this one",
+        }
+    _record("list_skills", result, _all_inline(), {"skills": len(SKILLS)})
+    return result
 
 
 @mcp.tool(annotations=_READ_ONLY)
 def route_skill(task: str, top_k: int = 3) -> dict[str, Any]:
     """Shortlist the skills worth considering for a task description (lexical BM25-style match over skill metadata — deterministic, no model call, no network).  Returns an empty list when nothing fits, which means: use the raw tools instead of forcing a skill."""
     if not SKILLS:
-        return {"task": task, "matches": [], "hint": f"no *.md found in {SKILLS_DIR}"}
+        empty: dict[str, Any] = {"task": task, "matches": [], "hint": f"no *.md found in {SKILLS_DIR}"}
+        _record("route_skill", empty, 0, {"matches": 0})
+        return empty
     hits = skills_mod.route(task, SKILLS, top_k=max(1, min(top_k, len(SKILLS))))
-    return {
+    result = {
         "task": task,
         "matches": [{"name": s.name, "score": round(v, 3), "description": s.description,
                      "tools": s.tools} for s, v in hits],
         "note": "a shortlist, not a decision — empty means no skill fits this task",
     }
+    _record("route_skill", result, 0, {"matches": len(hits)})
+    return result
 
 
 @mcp.tool(structured_output=False, annotations=_READ_ONLY)
 def get_skill(name: str) -> str:
     """Full procedure for one skill (the Markdown body from <skills>/<name>.md).  Load exactly the one you picked — loading all of them defeats the point of the index."""
     s = SKILLS.get(name)
-    if not s:
-        return json.dumps({"error": f"no such skill: {name}", "available": sorted(SKILLS)}, indent=2)
-    return s.render()
+    text = s.render() if s else json.dumps({"error": f"no such skill: {name}", "available": sorted(SKILLS)}, indent=2)
+    _record("get_skill", text, 0, {"found": s is not None})
+    return text
 
 
 # ---------------------------------------------------------------------------

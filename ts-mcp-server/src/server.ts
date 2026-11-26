@@ -35,6 +35,8 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mc
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import { ledgerFromEnv, type LedgerRecorder } from "./ledger.js";
+import { LEDGER_COUNTER, countTokens } from "./ledger-tokens.js";
 import * as skillsMod from "./skills.js";
 import type { Catalog } from "./skills.js";
 
@@ -125,12 +127,28 @@ const structured = (value: Record<string, unknown>) => ({
   structuredContent: value,
 });
 
+const textOf = (result: ReturnType<typeof structured>): string => result.content.map((part) => part.text).join("");
+
 const noSuchSkill = (skills: Catalog, name: string) =>
   json({ error: `no such skill: ${name}`, available: [...skills.keys()].sort() });
 
-/** A fresh MCP server over `skills` — cheap, so the HTTP path builds one per request. */
-export function createMcpServer(skills: Catalog, skillsDir: string): McpServer {
+/** One recorder per process, not per request: the HTTP path builds a server for every request. Off unless CTX_LEDGER_FILE is set. */
+const processLedger = ledgerFromEnv("skills", LEDGER_COUNTER) ?? null;
+
+/**
+ * A fresh MCP server over `skills` — cheap, so the HTTP path builds one per request. `ledger` is null to switch
+ * accounting off (tests do, so a CTX_LEDGER_FILE on the developer's machine never collects test calls).
+ */
+export function createMcpServer(skills: Catalog, skillsDir: string, ledger: LedgerRecorder | null = processLedger): McpServer {
   const mcp = new McpServer({ name: "skill-router", title: "Skill Router", version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
+
+  // list_skills replaces every procedure sitting in the prompt, so it carries that baseline. route_skill and
+  // get_skill are extra work inside the same flow (the fetched body is already in the all-inline baseline),
+  // so they carry a baseline of 0: their tokens lower the saving instead of vanishing from it.
+  const record = (kind: string, text: string, baseline: number, meta?: Record<string, number | boolean>): void => {
+    ledger?.record({ kind, sent: countTokens(text), baseline, ...(meta !== undefined && { meta }) });
+  };
+  const allInline = (): number => [...skills.values()].reduce((sum, s) => sum + countTokens(s.render()), 0);
 
   // Read-only and local: these tools read a directory of Markdown and nothing else.
   const annotations = { readOnlyHint: true, openWorldHint: false };
@@ -143,13 +161,16 @@ export function createMcpServer(skills: Catalog, skillsDir: string): McpServer {
       annotations,
     },
     async () => {
-      if (!skills.size) return structured({ count: 0, skills: [], hint: `no *.md found in ${skillsDir}` });
-      return structured({
-        count: skills.size,
-        skills: skillsMod.index(skills),
-        next: "call get_skill(name) to load the full procedure before acting",
-        note: "the 'tools' each skill lists are served by your OTHER connected MCP servers, not this one",
-      });
+      const result = skills.size
+        ? structured({
+            count: skills.size,
+            skills: skillsMod.index(skills),
+            next: "call get_skill(name) to load the full procedure before acting",
+            note: "the 'tools' each skill lists are served by your OTHER connected MCP servers, not this one",
+          })
+        : structured({ count: 0, skills: [], hint: `no *.md found in ${skillsDir}` });
+      record("list_skills", textOf(result), allInline(), { skills: skills.size });
+      return result;
     },
   );
 
@@ -162,13 +183,19 @@ export function createMcpServer(skills: Catalog, skillsDir: string): McpServer {
       annotations,
     },
     async ({ task, top_k }) => {
-      if (!skills.size) return structured({ task, matches: [], hint: `no *.md found in ${skillsDir}` });
+      if (!skills.size) {
+        const empty = structured({ task, matches: [], hint: `no *.md found in ${skillsDir}` });
+        record("route_skill", textOf(empty), 0, { matches: 0 });
+        return empty;
+      }
       const hits = skillsMod.route(task, skills, Math.max(1, Math.min(top_k, skills.size)));
-      return structured({
+      const result = structured({
         task,
         matches: hits.map(([s, v]) => ({ name: s.name, score: round3(v), description: s.description, tools: s.tools })),
         note: "a shortlist, not a decision — empty means no skill fits this task",
       });
+      record("route_skill", textOf(result), 0, { matches: hits.length });
+      return result;
     },
   );
 
@@ -182,7 +209,9 @@ export function createMcpServer(skills: Catalog, skillsDir: string): McpServer {
     },
     async ({ name }) => {
       const s = skills.get(name);
-      return { content: [{ type: "text" as const, text: s ? s.render() : noSuchSkill(skills, name) }] };
+      const text = s ? s.render() : noSuchSkill(skills, name);
+      record("get_skill", text, 0, { found: s !== undefined });
+      return { content: [{ type: "text" as const, text }] };
     },
   );
 

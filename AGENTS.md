@@ -16,7 +16,14 @@ An MCP server that serves *procedures* (skills, as Markdown files under the shar
 - `java-mcp-server/` — the Spring Boot port.
 
 All three read the same `skills/*.md` and must route the same tasks identically, so a
-change to routing behavior belongs in all three. The Python and TypeScript commands
+change to routing behavior belongs in all three.
+
+Opt-in token accounting (`CTX_LEDGER_FILE`, format in the ctx-ledger repo's `SPEC.md`) is in
+Python (`ledger.py`, `ledger_tokens.py`) and TypeScript (`src/ledger.ts`, `src/ledger-tokens.ts`),
+not yet in Java. The TypeScript files are **byte-identical copies** of `ctx-ledger/canonical/`:
+never edit them here, change the canonical file and copy it out. ctx-ledger's tests fail if they
+drift, and they run the Python writer and counter against the real validator and the TypeScript
+counter. `list_skills` records the all-inline baseline; `route_skill` and `get_skill` record `0`. The Python and TypeScript commands
 below run from their own directory, not the repo root.
 
 ## Setup
